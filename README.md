@@ -2,7 +2,9 @@
 
 Cuts a genome into short overlapping pieces, then puts it back together using only the pieces. It uses a **de Bruijn graph** and **Hierholzer's algorithm** for Eulerian paths (BIF 413, Lecture 6).
 
-**Run it:** download the repo and open `index.html` in a browser. Keep all the files together. Nothing to install, and it works offline.
+**Live page:** https://ahmed-saber-mohammed.github.io/algo_bif_chehab/
+
+**Run it locally:** download the repo and open `index.html` in a browser. Keep all the files together. Nothing to install, and it works offline.
 
 **Test it:** `node test.js`
 
