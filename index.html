@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genome jigsaw</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Genome jigsaw</h1>
+  <p>Sequencing machines can't read a whole genome at once. They give short overlapping pieces in no particular order. This page cuts up a genome, then puts it back together using only the pieces. <a href="#explained">How it works</a></p>
+</header>
+<main>
+  <section aria-label="Puzzle setup">
+    <div class="row" id="presets" role="group" aria-label="Examples"></div>
+    <div class="setup">
+      <div>
+        <label for="genome">Genome to cut up</label>
+        <p class="hint" id="gHint">Up to 40 letters: A, C, G and T.</p>
+        <input id="genome" spellcheck="false" autocomplete="off" aria-describedby="gHint">
+        <div class="row k">
+          <label for="k">Piece length: <output id="kOut" for="k"></output></label>
+          <input id="k" type="range" min="2" max="8">
+        </div>
+      </div>
+      <div>
+        <label for="reads">Pieces (reads)</label>
+        <p class="hint" id="rHint">Shuffled. Delete one to see what a missing piece does.</p>
+        <textarea id="reads" rows="3" spellcheck="false" aria-describedby="rHint"></textarea>
+        <div class="row"><button id="shuffle">Shuffle pieces</button></div>
+      </div>
+    </div>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <section id="results">
+    <h2 id="headline"></h2>
+    <p id="verdict"></p>
+    <div class="board">
+      <div class="map">
+        <svg id="map" viewBox="0 0 720 640" role="img" aria-label="De Bruijn graph of the pieces"></svg>
+        <div class="legend">
+          <span style="--c:var(--idle)">Unused piece</span><span style="--c:var(--walk)">Walked, not fixed yet</span><span style="--c:var(--fix)">Fixed in place</span>
+        </div>
+      </div>
+      <div>
+        <div id="player">
+          <div class="row"><button id="play">Play</button><button id="back">Back</button><button id="next">Next</button></div>
+          <input id="slider" type="range" min="0" aria-label="Step">
+          <p id="say"></p>
+          <span class="label">Current walk</span>
+          <div class="chips" id="stack"></div>
+          <span class="label">Fixed path</span>
+          <div class="chips" id="fixed"></div>
+          <span class="label">Genome</span>
+          <p class="strip" id="strip"></p>
+        </div>
+        <div id="broken">
+          <span class="label">Contigs: stretches with no branch</span>
+          <ul class="genomes" id="contigs"></ul>
+        </div>
+      </div>
+    </div>
+    <details id="othersBox"><summary id="othersTitle"></summary><ol class="genomes" id="others"></ol></details>
+  </section>
+
+  <article id="explained">
+    <h2>How it works</h2>
+    <p>The project uses two ideas: a <b>de Bruijn graph</b>, which turns the pieces into a map, and <b>Hierholzer's algorithm</b>, which finds a route through that map using every piece exactly once.</p>
+
+    <h3>The problem</h3>
+    <p>We have every piece of length k from an unknown genome, in random order. We want a genome that produces exactly these pieces. For example, <code>AAT, ATG, GTT, TAA, TGT</code> come from <code>TAATGTT</code>.</p>
+
+    <h3>Why not just join pieces that overlap?</h3>
+    <p>That works until some short sequence appears twice. Then several pieces fit, and a wrong choice leads to a dead end or leaves pieces unused.</p>
+    <p>We could draw each piece as a <b>dot</b> and look for a route visiting every dot once. That is the Hamiltonian path problem. No fast method is known for it in general.</p>
+
+    <h3>Step 1: make each piece an arrow</h3>
+    <p>The trick is to make each piece an <b>arrow</b> instead. It goes from its first k−1 letters to its last k−1 letters. The piece <code>ATG</code> becomes <code>AT → TG</code>. Dots with the same letters are merged into one.</p>
+    <p>Now we need a route that uses every arrow once. This is called an Eulerian path, and it is easy to find.</p>
+
+    <h3>Step 2: check that a route exists</h3>
+    <p>Each time a route passes through a dot, it uses one arrow in and one arrow out. So for a connected graph:</p>
+    <ul>
+      <li>every dot needs as many arrows out as in, <b>or</b></li>
+      <li>one dot has one extra arrow out (the start), and one has one extra arrow in (the end).</li>
+    </ul>
+    <p>If neither is true, no single genome fits the pieces.</p>
+
+    <h3>Step 3: find the route (Hierholzer)</h3>
+    <ol>
+      <li>From the start, keep following unused arrows.</li>
+      <li>When stuck, move the last dot from the current walk to the <b>front</b> of the fixed path, and step back.</li>
+      <li>If the dot you step back to still has an unused arrow, walk on from there.</li>
+      <li>Stop when the walk is empty. The fixed path is the answer.</li>
+    </ol>
+    <pre>walk  = [start]
+fixed = []
+while walk is not empty:
+    v = last dot in walk
+    if v has an unused arrow v → w:
+        mark it used; add w to walk
+    else:
+        remove v from walk; put it at the front of fixed</pre>
+
+    <h3>Step 4: read the genome</h3>
+    <p>Write the first dot in full, then add the last letter of each following dot.</p>
+
+    <h3>A worked example with a wrong turn</h3>
+    <p>The pieces are <code>ATG, ATC, TCA, CAT</code>. The route must start at AT, which has two arrows out and one in. Suppose we pick ATG first, which is a dead end:</p>
+    <div class="scroll"><table id="trace"><thead><tr><th>Move</th><th>Current walk</th><th>Fixed path</th></tr></thead><tbody></tbody></table></div>
+    <p>TG is fixed at the end, and the loop is then inserted before it. The route is AT, TC, CA, AT, TG, which spells <b>ATCATG</b>. The wrong turn cost nothing.</p>
+
+    <h3>Why it always works</h3>
+    <p>By the counting rule, a walk from the start can only get stuck at the end dot. After that, every remaining arrow belongs to a loop that leaves and returns to the same dot. So each detour comes back to where it began and fits into the route at that point. When the walk is empty, no arrow is left.</p>
+
+    <h3>Cost</h3>
+    <p>Each arrow is walked once and fixed once. For n pieces, both time and memory grow in proportion to n (treating k as a small constant). <span id="cost"></span></p>
+
+    <h3>Repeats: why piece length matters</h3>
+    <p>If a sequence of k−1 letters occurs more than once in the genome, there may be several valid routes, and <b>the pieces alone can't tell which is right</b>. Longer pieces reach across the repeat. In the first example, pieces of length 3 fit two genomes; at length 5 only one remains. Move the slider to see it.</p>
+
+    <h3>Missing pieces</h3>
+    <p>Lose one piece and the graph usually splits apart or stops balancing. Real assemblers then output <b>contigs</b>: stretches with no branch in the graph, where there is only one way to continue. Try the "Missing piece" example.</p>
+
+    <h3>What real assembly adds</h3>
+    <ul>
+      <li><b>Reading errors.</b> This page assumes every piece is correct. Real tools remove short dead ends and rare side paths.</li>
+      <li><b>Uneven coverage.</b> Here each position is read exactly once. Real data repeats some places many times and misses others.</li>
+      <li><b>Two strands.</b> Real pieces come from both DNA strands. This page uses one.</li>
+      <li><b>Size.</b> Real genomes have millions or billions of letters. The limit of 40 here keeps the map readable.</li>
+    </ul>
+  </article>
+  <footer>The first example is a common textbook sequence, also used in Lecture 6. This is a teaching tool.</footer>
+</main>
+<script src="assemble.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
