@@ -4,6 +4,8 @@ Cuts a genome into short overlapping pieces, then puts it back together using on
 
 **Live page:** https://ahmed-saber-mohammed.github.io/algo_bif_chehab/
 
+**Full report:** [REPORT.md](REPORT.md) explains how it works and what every button does.
+
 **Run it locally:** download the repo and open `index.html` in a browser. Keep all the files together. Nothing to install, and it works offline.
 
 **Test it:** `node test.js`
